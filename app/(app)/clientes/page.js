@@ -145,7 +145,7 @@ export default function ClientesPage() {
                 {(valorContrato || dataPagamento) && (
                   <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 10, fontSize: 12.5 }}>
                     {valorContrato ? <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><FileSignature size={13} /> {toBRL(valorContrato)}</span> : null}
-                    {dataPagamento && <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><CalendarDays size={13} /> Pagamento {toBRDate(dataPagamento)}</span>}
+                    {dataPagamento && <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><CalendarDays size={13} /> {e && e.tipo_contratacao === "Mensal" ? `Todo dia ${parseInt(String(dataPagamento).slice(8, 10), 10)}` : `Pagamento ${toBRDate(dataPagamento)}`}</span>}
                   </div>
                 )}
                 <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border)", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
@@ -202,7 +202,7 @@ function CadastroForm({ item, onClose, onSave }) {
         <Field label="E-mail" full={!ehEmpresa}><Input value={f.email} onChange={(ev) => set("email", ev.target.value)} /></Field>
         {ehEmpresa && <Field label="Tipo de contratação"><Select value={f.tipo_contratacao} onChange={(ev) => set("tipo_contratacao", ev.target.value)}>{TIPO_CONTRATACAO.map((t) => <option key={t} value={t}>{t}</option>)}</Select></Field>}
         <Field label="Valor do contrato"><CurrencyInput value={f.valor_contrato} onChange={(v) => set("valor_contrato", v)} /></Field>
-        <Field label="Data do pagamento"><Input type="date" value={f.data_pagamento} onChange={(ev) => set("data_pagamento", ev.target.value)} /></Field>
+        <Field label={ehEmpresa && f.tipo_contratacao === "Mensal" ? "Dia do pagamento (repete todo mês)" : "Data do pagamento"}><Input type="date" value={f.data_pagamento} onChange={(ev) => set("data_pagamento", ev.target.value)} /></Field>
         {ehEmpresa && <>
           <Field label="Status"><Select value={f.ativo ? "1" : "0"} onChange={(ev) => set("ativo", ev.target.value === "1")}><option value="1">Ativa</option><option value="0">Inativa</option></Select></Field>
           <Field label="Observações" full><TextArea value={f.observacoes} onChange={(ev) => set("observacoes", ev.target.value)} /></Field>
