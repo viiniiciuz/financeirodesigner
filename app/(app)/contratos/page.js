@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus, Printer, Trash2, Save, FileSignature, BookmarkPlus } from "lucide-react";
+import { Plus, Printer, Trash2, Save, FileSignature, BookmarkPlus, Send, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/useAuth";
 import { Card, EmptyState, Badge, Button, IconBtn, Modal, Field, Input, Select, TextArea, CurrencyInput } from "@/components/ui";
@@ -11,6 +11,8 @@ import { MODELOS, STATUS_CONTRATO, montarVars, preencher, virarModelo } from "@/
 
 const lerLocal = (k, def = "") => { try { return localStorage.getItem(k) || def; } catch { return def; } };
 const gravarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+
+const COLUNAS = ["rascunho", "enviado", "assinado", "cancelado"];
 
 function nomeServico(d) { return d ? (d.servico === "Outros" ? d.servico_custom : d.servico) : ""; }
 
@@ -24,6 +26,8 @@ export default function ContratosPage() {
   const [faltaMigracao, setFaltaMigracao] = useState(false);
   const [novo, setNovo] = useState(false);
   const [editando, setEditando] = useState(null);
+  const [arrastando, setArrastando] = useState(null);
+  const [sobre, setSobre] = useState(null);
 
   useEffect(() => { if (userId) load(); }, [userId]);
 
@@ -64,37 +68,61 @@ export default function ContratosPage() {
         </Card>
       )}
 
-      <Card style={{ padding: 0, overflow: "hidden" }}>
-        {loading ? <div style={{ padding: 20, color: "var(--muted)" }}>Carregando…</div> : rows.length === 0 ? (
-          <EmptyState text="Nenhum contrato ainda. Crie um a partir de uma demanda: cliente, valor e prazo entram sozinhos." />
-        ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th>Documento</th><th>Cliente</th><th>Demanda</th><th>Valor</th><th>Prazo</th><th>Status</th><th></th></tr></thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id}>
-                    <td data-label="Documento"><button className="link-btn" style={{ fontWeight: 600 }} onClick={() => setEditando(r)}>{r.titulo}</button></td>
-                    <td data-label="Cliente">{r.cliente || "—"}</td>
-                    <td data-label="Demanda">{demandaDe(r) ? nomeServico(demandaDe(r)) || demandaDe(r).cliente : "—"}</td>
-                    <td data-label="Valor">{r.valor ? toBRL(r.valor) : "—"}</td>
-                    <td data-label="Prazo">{toBRDate(r.prazo)}</td>
-                    <td data-label="Status">
-                      <Select value={r.status || "rascunho"} onChange={(e) => mudarStatus(r, e.target.value)} style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12.5, width: "auto", color: STATUS_CONTRATO[r.status || "rascunho"]?.color }}>
-                        {Object.entries(STATUS_CONTRATO).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-                      </Select>
-                    </td>
-                    <td data-label="" style={{ display: "flex", gap: 6 }}>
-                      <Button size="sm" variant="secondary" onClick={() => setEditando(r)}><Printer size={13} /> Abrir / PDF</Button>
-                      <IconBtn icon={Trash2} title="Excluir" danger onClick={() => excluir(r)} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+      {loading ? <div style={{ color: "var(--muted)" }}>Carregando…</div> : rows.length === 0 ? (
+        <Card style={{ padding: 0 }}><EmptyState text="Nenhum contrato ainda. Crie um a partir de uma demanda: cliente, valor e prazo entram sozinhos." /></Card>
+      ) : (
+        <div className="kb-board">
+          {COLUNAS.map((col) => {
+            const lista = rows.filter((r) => (r.status || "rascunho") === col);
+            const st = STATUS_CONTRATO[col];
+            return (
+              <div key={col} className={`kb-col ${sobre === col ? "over" : ""}`}
+                onDragOver={(e) => { if (!arrastando) return; e.preventDefault(); if (sobre !== col) setSobre(col); }}
+                onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSobre((s) => (s === col ? null : s)); }}
+                onDrop={(e) => { e.preventDefault(); const r = rows.find((x) => x.id === arrastando); if (r && (r.status || "rascunho") !== col) mudarStatus(r, col); setArrastando(null); setSobre(null); }}>
+                <div className="kb-col-head">
+                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ width: 8, height: 8, borderRadius: 99, background: st.color }} />{st.label}</span>
+                  <span className="kb-count">{lista.length}</span>
+                </div>
+                <div className="kb-list">
+                  {lista.map((r) => {
+                    const d = demandaDe(r);
+                    return (
+                      <div key={r.id} className={`kb-card ${arrastando === r.id ? "dragging" : ""}`} draggable
+                        onDragStart={(e) => { e.dataTransfer.setData("text/plain", r.id); e.dataTransfer.effectAllowed = "move"; setArrastando(r.id); }}
+                        onDragEnd={() => { setArrastando(null); setSobre(null); }}
+                        onClick={() => setEditando(r)}
+                        style={{ borderTop: `3px solid ${st.color}` }}>
+                        <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                          <FileSignature size={16} style={{ color: "var(--muted)", marginTop: 2, flexShrink: 0 }} />
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.35 }}>{r.cliente || r.titulo}</div>
+                            <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>{d ? nomeServico(d) || r.titulo : r.titulo}</div>
+                          </div>
+                        </div>
+                        <div className="serif" style={{ fontSize: 18, fontWeight: 700, marginTop: 10, color: "var(--accent-text)" }}>{r.valor ? toBRL(r.valor) : "—"}</div>
+                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "var(--muted)", marginTop: 6 }}>
+                          <span>Criado {r.created_at ? toBRDate(r.created_at.slice(0, 10)) : "—"}</span>
+                          {r.prazo && <span>Entrega {toBRDate(r.prazo)}</span>}
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--border)" }} onClick={(e) => e.stopPropagation()}>
+                          {col === "rascunho" && <Button size="sm" variant="ghost" onClick={() => mudarStatus(r, "enviado")}><Send size={13} /> Marcar enviado</Button>}
+                          {col === "enviado" && <Button size="sm" variant="ghost" onClick={() => mudarStatus(r, "assinado")}><CheckCircle2 size={13} /> Marcar assinado</Button>}
+                          {col === "assinado" && <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: st.color, fontWeight: 600 }}><CheckCircle2 size={13} /> Assinado</span>}
+                          <div style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
+                            <IconBtn icon={Printer} title="Abrir / PDF" onClick={() => setEditando(r)} />
+                            <IconBtn icon={Trash2} title="Excluir" danger onClick={() => excluir(r)} />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
       <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 12 }}>Os modelos são genéricos e não substituem a orientação de um advogado. Revise o texto antes de enviar.</div>
 
       {novo && <NovoModal userId={userId} config={config} demandas={demandas} modelos={modelos} onClose={() => setNovo(false)} onCriado={(r) => { setNovo(false); load(); setEditando(r); }} />}
