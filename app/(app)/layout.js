@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, KanbanSquare, Users, Wallet, Settings, Menu, Building, LogOut, FolderKanban, FileSignature, Receipt } from "lucide-react";
+import { LayoutDashboard, KanbanSquare, Users, Wallet, Settings, Menu, LogOut, FolderKanban, FileSignature, Receipt, ClipboardList } from "lucide-react";
+import Notificacoes from "@/components/Notificacoes";
 import { ThemeToggle } from "@/components/ui";
 import { useAuth } from "@/lib/useAuth";
 import { supabase } from "@/lib/supabaseClient";
@@ -11,13 +12,13 @@ const LOGO_SRC = "/logo-horizontal-dark.svg";
 const TOPO = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/clientes", label: "Clientes", icon: Users },
-  { href: "/empresas", label: "Empresas", icon: Building },
   { href: "/financeiro", label: "Financeiro", icon: Wallet },
   { href: "/despesas", label: "Despesas", icon: Receipt },
 ];
 const SECOES = [
   { label: "Trabalho", icon: FolderKanban, itens: [
     { href: "/demandas", label: "Demandas", icon: KanbanSquare },
+    { href: "/briefings", label: "Briefings", icon: ClipboardList },
   ] },
   { label: "Contrato", icon: FileSignature, itens: [
     { href: "/contratos", label: "Contratos", icon: FileSignature },
@@ -70,7 +71,7 @@ export default function AppLayout({ children }) {
       <div className="main">
         <div className="topbar">
           <button className="menu-btn" onClick={() => setOpen((o) => !o)}><Menu size={18} /></button>
-          <div style={{ marginLeft: "auto" }}><ThemeToggle /></div>
+          <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}><Notificacoes /><ThemeToggle /></div>
         </div>
         <div className="content">{children}</div>
       </div>

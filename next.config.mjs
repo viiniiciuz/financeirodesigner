@@ -19,6 +19,7 @@ const nextConfig = {
       { source: "/trabalhos-empresa", destination: "/financeiro?aba=empresas", permanent: false },
       { source: "/freela", destination: "/demandas", permanent: false },
       { source: "/demandas-por-cliente", destination: "/demandas", permanent: false },
+      { source: "/empresas", destination: "/clientes", permanent: false },
     ];
   },
   async headers() {

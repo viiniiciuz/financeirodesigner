@@ -50,9 +50,10 @@ app/
     demandas/         → quadro de demandas (Kanban)
     financeiro/       → pagamentos, freelas e trabalhos de empresa (abas)
     despesas/
-    clientes/
-    empresas/
-    contratos/
+    clientes/         → clientes e empresas num cadastro só
+    briefings/        → questionários com link público e respostas
+    contratos/        → quadro Rascunho / Enviado / Assinado
+  b/[token]/          → página pública onde o cliente responde o briefing
     configuracoes/
 components/ui.js     → componentes visuais reutilizáveis
 lib/                  → cliente Supabase, helpers, upload de arquivos
