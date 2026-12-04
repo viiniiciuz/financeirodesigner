@@ -4,7 +4,8 @@ import { Plus, Pencil, Trash2, Link2, ChevronDown, ChevronRight, ArrowUp, ArrowD
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/useAuth";
 import { Button, Card, EmptyState, IconBtn, Badge, Modal, Field, Input, Select, TextArea } from "@/components/ui";
-import { TIPOS_BRIEFING, TIPOS_PERGUNTA, TEM_OPCOES, MODELO_INFO, perguntasSugeridas, novoId } from "@/lib/briefings";
+import { TIPOS_BRIEFING, TIPOS_PERGUNTA, TEM_OPCOES, MODELO_INFO, CORES_DESTAQUE, IDIOMAS, FORMATOS, perguntasSugeridas, novoId } from "@/lib/briefings";
+import { ListOrdered, MessagesSquare, Sun, Moon, Check } from "lucide-react";
 
 const dataHora = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
@@ -18,6 +19,7 @@ export default function BriefingsPage() {
   const [editando, setEditando] = useState(null);
   const [aberto, setAberto] = useState({});
   const [copiado, setCopiado] = useState(null);
+  const [faltaAparencia, setFaltaAparencia] = useState(false);
 
   useEffect(() => {
     try { if (new URLSearchParams(window.location.search).get("aba") === "respostas") setAba("respostas"); } catch {}
@@ -31,6 +33,8 @@ export default function BriefingsPage() {
       supabase.from("briefing_respostas").select("*").order("created_at", { ascending: false }),
     ]);
     setFaltaMigracao(!!(b.error || r.error));
+    const teste = await supabase.from("briefings").select("formato").limit(1);
+    setFaltaAparencia(!!teste.error);
     setBriefings(b.data || []); setRespostas(r.data || []);
     setLoading(false);
   }
@@ -50,6 +54,7 @@ export default function BriefingsPage() {
     if (perguntas.some((q) => TEM_OPCOES(q.tipo) && q.opcoes.length < 2)) { alert("Perguntas de escolha precisam de pelo menos 2 opções."); return; }
     if (perguntas.length === 0) { alert("Adicione pelo menos uma pergunta."); return; }
     const payload = { titulo: f.titulo.trim(), tipo: f.tipo, descricao: f.descricao || null, perguntas, user_id: userId };
+    if (!faltaAparencia) Object.assign(payload, { para: f.para?.trim() || null, formato: f.formato, idioma: f.idioma, cor: f.cor || null, tema: f.tema });
     const { error } = f.id
       ? await supabase.from("briefings").update(payload).eq("id", f.id)
       : await supabase.from("briefings").insert(payload);
@@ -134,7 +139,7 @@ export default function BriefingsPage() {
         <Respostas respostas={respostas} briefings={briefings} onMudou={load} />
       )}
 
-      {editando && <BriefingForm item={editando} onClose={() => setEditando(null)} onSave={salvar} />}
+      {editando && <BriefingForm item={editando} faltaAparencia={faltaAparencia} onClose={() => setEditando(null)} onSave={salvar} />}
     </div>
   );
 }
@@ -208,13 +213,19 @@ function Respostas({ respostas, briefings, onMudou }) {
   );
 }
 
-function BriefingForm({ item, onClose, onSave }) {
+function BriefingForm({ item, faltaAparencia, onClose, onSave }) {
+  const novo = !item.id;
   const [f, setF] = useState({
     id: item.id || null,
     titulo: item.titulo ?? (MODELO_INFO[item.tipo || TIPOS_BRIEFING[0]]?.titulo || ""),
     tipo: item.tipo || TIPOS_BRIEFING[0],
     descricao: item.descricao ?? (MODELO_INFO[item.tipo || TIPOS_BRIEFING[0]]?.descricao || ""),
     perguntas: item.perguntas?.length ? item.perguntas : perguntasSugeridas(item.tipo || TIPOS_BRIEFING[0]),
+    para: item.para || "",
+    formato: item.formato || "passo",
+    idioma: item.idioma || "pt",
+    cor: item.cor || "",
+    tema: item.tema || "claro",
   });
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
   const setQ = (id, k, v) => set("perguntas", f.perguntas.map((q) => (q.id === id ? { ...q, [k]: v } : q)));
@@ -228,14 +239,88 @@ function BriefingForm({ item, onClose, onSave }) {
     const info = MODELO_INFO[f.tipo] || {};
     setF((p) => ({ ...p, perguntas: perguntasSugeridas(f.tipo), titulo: p.titulo.trim() ? p.titulo : info.titulo || p.titulo, descricao: p.descricao.trim() ? p.descricao : info.descricao || p.descricao }));
   };
+  // "Começar com": em branco ou um modelo pronto
+  const comecarCom = (tipo) => {
+    if (f.perguntas.some((q) => q.texto.trim()) && !confirm("Trocar as perguntas atuais pelas deste modelo?")) return;
+    if (!tipo) { setF((p) => ({ ...p, tipo: "Outro", titulo: "", descricao: "", perguntas: [{ id: novoId(), texto: "", tipo: "texto_longo", obrigatoria: true }] })); return; }
+    const info = MODELO_INFO[tipo] || {};
+    setF((p) => ({ ...p, tipo, perguntas: perguntasSugeridas(tipo), titulo: info.titulo || `Briefing de ${tipo.toLowerCase()}`, descricao: info.descricao || "" }));
+  };
+  const rotulo = { fontSize: 11, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: "var(--muted)", margin: "18px 0 8px" };
+  const pill = (ativo) => ({ display: "inline-flex", alignItems: "center", gap: 6 });
 
   return (
-    <Modal title={f.id ? "Editar briefing" : "Novo briefing"} width={680} onClose={onClose}>
-      <div className="form-grid">
+    <Modal title={f.id ? "Editar briefing" : "Novo briefing"} width={720} onClose={onClose}>
+      {novo && (
+        <>
+          <div style={{ ...rotulo, marginTop: 0 }}>Começar com</div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <button type="button" className={`chip ${f.tipo === "Outro" ? "chip-active" : ""}`} onClick={() => comecarCom(null)}>Em branco</button>
+            {TIPOS_BRIEFING.filter((t) => t !== "Outro").map((t) => (
+              <button key={t} type="button" className={`chip ${f.tipo === t ? "chip-active" : ""}`} onClick={() => comecarCom(t)}>{t}</button>
+            ))}
+          </div>
+        </>
+      )}
+
+      <div className="form-grid" style={{ marginTop: 16 }}>
         <Field label="Título"><Input value={f.titulo} onChange={(e) => set("titulo", e.target.value)} placeholder="Ex.: Briefing de identidade visual" /></Field>
-        <Field label="Tipo de briefing"><Select value={f.tipo} onChange={(e) => set("tipo", e.target.value)}>{TIPOS_BRIEFING.map((t) => <option key={t} value={t}>{t}</option>)}</Select></Field>
-        <Field label="Mensagem para o cliente (opcional)" full><TextArea value={f.descricao} onChange={(e) => set("descricao", e.target.value)} placeholder="Aparece no topo do formulário. Ex.: Responda com calma, leva uns 10 minutos." /></Field>
+        <Field label="Para (nome do cliente, opcional)"><Input value={f.para} onChange={(e) => set("para", e.target.value)} placeholder="Ex.: Studio Norte" disabled={faltaAparencia} /></Field>
+        {!novo && <Field label="Tipo de briefing"><Select value={f.tipo} onChange={(e) => set("tipo", e.target.value)}>{TIPOS_BRIEFING.map((t) => <option key={t} value={t}>{t}</option>)}</Select></Field>}
+        <Field label="Mensagem de abertura (opcional)" full><TextArea value={f.descricao} onChange={(e) => set("descricao", e.target.value)} placeholder="Aparece na tela de abertura. Ex.: Responda com calma, leva uns 10 minutos." /></Field>
       </div>
+
+      {faltaAparencia ? (
+        <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 14, padding: 12, border: "1px dashed var(--border-strong)", borderRadius: 12 }}>
+          Para escolher formato, idioma e cores, rode no Supabase o arquivo <code>supabase/migracao-007-briefing-aparencia.sql</code>.
+        </div>
+      ) : (
+        <>
+          <div style={rotulo}>Como o cliente vê</div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            {FORMATOS.map((fm) => {
+              const Icon = fm.value === "passo" ? ListOrdered : MessagesSquare;
+              const ativo = f.formato === fm.value;
+              return (
+                <button key={fm.value} type="button" onClick={() => set("formato", fm.value)} style={{ textAlign: "left", padding: 14, borderRadius: 16, cursor: "pointer", fontFamily: "inherit", color: "var(--text)", background: ativo ? "var(--hover)" : "var(--surface2)", border: `1.5px solid ${ativo ? "var(--lime)" : "var(--border)"}` }}>
+                  <Icon size={18} style={{ color: ativo ? "var(--accent-text)" : "var(--muted)" }} />
+                  <div style={{ fontWeight: 700, fontSize: 13.5, marginTop: 6 }}>{fm.label}</div>
+                  <div style={{ fontSize: 12, color: "var(--muted)" }}>{fm.sub}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+            <div>
+              <div style={rotulo}>Idioma do formulário</div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {IDIOMAS.map(([k, l]) => <button key={k} type="button" className={`chip ${f.idioma === k ? "chip-active" : ""}`} onClick={() => set("idioma", k)}>{l}</button>)}
+              </div>
+            </div>
+            <div>
+              <div style={rotulo}>Modo de cor</div>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button type="button" className={`chip ${f.tema === "claro" ? "chip-active" : ""}`} style={pill()} onClick={() => set("tema", "claro")}><Sun size={12} /> Claro</button>
+                <button type="button" className={`chip ${f.tema === "escuro" ? "chip-active" : ""}`} style={pill()} onClick={() => set("tema", "escuro")}><Moon size={12} /> Escuro</button>
+              </div>
+            </div>
+          </div>
+
+          <div style={rotulo}>Cor de destaque</div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <button type="button" className={`chip ${!f.cor ? "chip-active" : ""}`} onClick={() => set("cor", "")}>Da plataforma</button>
+            {CORES_DESTAQUE.map((c) => (
+              <button key={c} type="button" onClick={() => set("cor", c)} title={c} style={{ width: 26, height: 26, borderRadius: 99, background: c, border: "none", cursor: "pointer", outline: f.cor === c ? "2px solid var(--text)" : "none", outlineOffset: 2, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff" }}>
+                {f.cor === c && <Check size={13} />}
+              </button>
+            ))}
+            <label title="Outra cor" style={{ width: 26, height: 26, borderRadius: 99, overflow: "hidden", cursor: "pointer", background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)", outline: f.cor && !CORES_DESTAQUE.includes(f.cor) ? "2px solid var(--text)" : "none", outlineOffset: 2, position: "relative" }}>
+              <input type="color" value={f.cor || "#2563EB"} onChange={(e) => set("cor", e.target.value)} style={{ opacity: 0, position: "absolute", inset: 0, cursor: "pointer" }} />
+            </label>
+          </div>
+        </>
+      )}
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "18px 0 10px", gap: 8, flexWrap: "wrap" }}>
         <div style={{ fontWeight: 700, fontSize: 14 }}>Perguntas</div>
