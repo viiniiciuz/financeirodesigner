@@ -12,6 +12,15 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  // Endereços antigos levam para as abas novas
+  async redirects() {
+    return [
+      { source: "/pagamentos", destination: "/financeiro", permanent: false },
+      { source: "/trabalhos-empresa", destination: "/financeiro?aba=empresas", permanent: false },
+      { source: "/freela", destination: "/demandas", permanent: false },
+      { source: "/demandas-por-cliente", destination: "/demandas", permanent: false },
+    ];
+  },
   async headers() {
     return [
       // Todas as rotas: cabeçalhos de segurança (a CSP com nonce vem do proxy.js)

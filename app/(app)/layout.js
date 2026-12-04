@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, ListChecks, Briefcase, Building2, Users, Wallet, Settings, Menu, Building, LogOut, FolderKanban, FileSignature, Receipt, BarChart3 } from "lucide-react";
+import { LayoutDashboard, KanbanSquare, Users, Wallet, Settings, Menu, Building, LogOut, FolderKanban, FileSignature, Receipt } from "lucide-react";
 import { ThemeToggle } from "@/components/ui";
 import { useAuth } from "@/lib/useAuth";
 import { supabase } from "@/lib/supabaseClient";
@@ -12,15 +12,12 @@ const TOPO = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/clientes", label: "Clientes", icon: Users },
   { href: "/empresas", label: "Empresas", icon: Building },
-  { href: "/pagamentos", label: "Pagamentos", icon: Wallet },
+  { href: "/financeiro", label: "Financeiro", icon: Wallet },
   { href: "/despesas", label: "Despesas", icon: Receipt },
 ];
 const SECOES = [
   { label: "Trabalho", icon: FolderKanban, itens: [
-    { href: "/demandas", label: "Demandas", icon: ListChecks },
-    { href: "/demandas-por-cliente", label: "Demandas por cliente", icon: BarChart3 },
-    { href: "/freela", label: "Demandas Freela", icon: Briefcase },
-    { href: "/trabalhos-empresa", label: "Trabalhos de Empresa", icon: Building2 },
+    { href: "/demandas", label: "Demandas", icon: KanbanSquare },
   ] },
   { label: "Contrato", icon: FileSignature, itens: [
     { href: "/contratos", label: "Contratos", icon: FileSignature },

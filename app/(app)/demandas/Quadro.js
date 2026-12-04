@@ -81,7 +81,7 @@ function CardModal({ item, novoStatus, pagamentos, onClose, onSave, onDelete, on
             </div>
             {raw.descricao && <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 10 }}>{raw.descricao}</div>}
             <button type="button" onClick={onAbrirLista} className="link-btn" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, marginTop: 10, color: "var(--accent-text)", fontWeight: 600 }}>
-              <ExternalLink size={13} /> Ver valores e pagamentos na lista
+              <ExternalLink size={13} /> Ver valores e pagamentos no Financeiro
             </button>
           </div>
         ) : (

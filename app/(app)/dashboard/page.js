@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
-import { TrendingUp, CheckCircle2, Clock, ListChecks, Receipt, PiggyBank, Eye, EyeOff } from "lucide-react";
+import { TrendingUp, CheckCircle2, Clock, KanbanSquare, Receipt, PiggyBank, Eye, EyeOff } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/useAuth";
 import { useTheme, chartColors } from "@/lib/theme";
 import { StatCard, Card, EmptyState, Badge, IconBtn } from "@/components/ui";
-import { STATUS_FIN, toBRL, toBRDate, todayISO, sumPagamentos, statusFinanceiroFreela, statusFinanceiroEmpresa, MESES_ABREV, recebidoNoMes, despesasDoMes } from "@/lib/helpers";
+import { STATUS_FIN, toBRL, toBRDate, sumPagamentos, statusFinanceiroFreela, statusFinanceiroEmpresa, MESES_ABREV, recebidoNoMes, despesasDoMes } from "@/lib/helpers";
 
 export default function DashboardPage() {
   const { userId } = useAuth();
@@ -18,8 +18,7 @@ export default function DashboardPage() {
   const [trabalhos, setTrabalhos] = useState([]);
   const [empresas, setEmpresas] = useState([]);
   const [clientes, setClientes] = useState([]);
-  const [listas, setListas] = useState([]);
-  const [tarefas, setTarefas] = useState([]);
+  const [cards, setCards] = useState([]);
   const [despesas, setDespesas] = useState([]);
 
   useEffect(() => { if (userId) load(); }, [userId]);
@@ -31,17 +30,16 @@ export default function DashboardPage() {
 
   async function load() {
     setLoading(true);
-    const [{ data: d }, { data: pf }, { data: te }, { data: e }, { data: c }, { data: l }, { data: t }, { data: desp }] = await Promise.all([
+    const [{ data: d }, { data: pf }, { data: te }, { data: e }, { data: c }, { data: qc }, { data: desp }] = await Promise.all([
       supabase.from("demandas_freela").select("*"),
       supabase.from("pagamentos_freela").select("*"),
       supabase.from("trabalhos_empresa").select("*"),
       supabase.from("empresas").select("*"),
       supabase.from("clientes").select("*"),
-      supabase.from("listas_demandas").select("*"),
-      supabase.from("tarefas").select("*"),
+      supabase.from("quadro_cards").select("*"),
       supabase.from("despesas").select("*"),
     ]);
-    setDemandas(d || []); setPagamentosFreela(pf || []); setTrabalhos(te || []); setEmpresas(e || []); setClientes(c || []); setListas(l || []); setTarefas(t || []); setDespesas(desp || []);
+    setDemandas(d || []); setPagamentosFreela(pf || []); setTrabalhos(te || []); setEmpresas(e || []); setClientes(c || []); setCards(qc || []); setDespesas(desp || []);
     setLoading(false);
   }
 
@@ -70,10 +68,9 @@ export default function DashboardPage() {
   const recebidoCaixa = recebidoNoMes(pagamentosFreela, trabalhos, curYear, curMonth).total;
   const lucroMes = recebidoCaixa - despMes;
 
-  const today = todayISO();
-  const listaHoje = listas.find((l) => l.data === today);
-  const tarefasHoje = listaHoje ? tarefas.filter((t) => t.lista_id === listaHoje.id) : [];
-  const doneHoje = tarefasHoje.filter((t) => t.concluida).length;
+  // Demandas em aberto no quadro: freelas e cartões que não foram concluídos
+  const aberta = (s) => s !== "concluido" && s !== "cancelado";
+  const demandasAbertas = demandas.filter((d) => aberta(d.status_trabalho)).length + cards.filter((x) => aberta(x.status)).length;
 
   const allStFreela = demandas.map((d) => statusFinanceiroFreela(d, pagsDe(d.id)));
   const allStEmpresa = trabalhos.map(statusFinanceiroEmpresa);
@@ -105,7 +102,7 @@ export default function DashboardPage() {
         <StatCard label="Faturamento do mês" value={money(fatTotal)} icon={TrendingUp} accent={C.accent} />
         <StatCard label="Total recebido" value={money(recTotal)} icon={CheckCircle2} accent="#7FB89A" />
         <StatCard label="Total pendente" value={money(pendTotal)} icon={Clock} accent="#D1A85F" />
-        <StatCard label="Demandas de hoje" value={`${doneHoje}/${tarefasHoje.length}`} icon={ListChecks} accent={C.neutral} />
+        <StatCard label="Demandas em aberto" value={demandasAbertas} icon={KanbanSquare} accent={C.neutral} />
       </div>
 
       <div className="grid-4" style={{ marginTop: 14 }}>

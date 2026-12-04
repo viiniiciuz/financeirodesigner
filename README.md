@@ -47,12 +47,12 @@ app/
   login/            → tela de login/cadastro
   (app)/            → área logada (sidebar + páginas)
     dashboard/
-    demandas/
-    freela/
-    trabalhos-empresa/
+    demandas/         → quadro de demandas (Kanban)
+    financeiro/       → pagamentos, freelas e trabalhos de empresa (abas)
+    despesas/
     clientes/
     empresas/
-    pagamentos/
+    contratos/
     configuracoes/
 components/ui.js     → componentes visuais reutilizáveis
 lib/                  → cliente Supabase, helpers, upload de arquivos

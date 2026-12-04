@@ -7,7 +7,7 @@ import { Card, EmptyState, Tag, Badge, Button } from "@/components/ui";
 import CobrancaModal from "@/components/CobrancaModal";
 import { STATUS_FIN, toBRL, toBRDate, statusFinanceiroEmpresa, statusFinanceiroFreela, sumPagamentos, urlSegura } from "@/lib/helpers";
 
-export default function PagamentosPage() {
+export default function VisaoGeral() {
   const { userId } = useAuth();
   const [rows, setRows] = useState([]);
   const [filtro, setFiltro] = useState("todos");
@@ -65,7 +65,7 @@ export default function PagamentosPage() {
   return (
     <div>
       <div className="section-head">
-        <div className="section-title">Pagamentos</div>
+        <div className="section-title" style={{ fontSize: 19 }}>Pagamentos</div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {[["todos", "Todos"], ["freelancer", "Freelancer"], ["empresa", "Empresa"], ["pago", "Pago"], ["pendente", "Pendente"], ["parcial", "Parcial"], ["atrasado", "Atrasado"]].map(([k, l]) => (
             <button key={k} className={`chip ${filtro === k ? "chip-active" : ""}`} onClick={() => setFiltro(k)}>{l}</button>
