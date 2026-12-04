@@ -253,16 +253,23 @@ function Conversa({ b, t, perguntas, nome, setNome, email, setEmail, resp, setRe
   return (
     <div className="bf-chat">
       <div className="bf-chat-head">
-        <div className="bf-avatar">{(b.remetente || b.titulo || "B").trim()[0].toUpperCase()}</div>
+        <img src="/assistente.svg" alt="" className="bf-bot" />
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 14 }}>{b.remetente || b.titulo}</div>
+          <div style={{ fontWeight: 700, fontSize: 14 }}>{b.remetente ? t.assistente.replace("{nome}", b.remetente.trim().split(" ")[0]) : t.assistenteSo}</div>
           <div className="bf-muted" style={{ fontSize: 12 }}>{b.para ? `${b.titulo} · ` : ""}{Math.min(Math.max(etapa + 1, 0), N)} {t.de} {N}</div>
         </div>
       </div>
       <div className="bf-progress" style={{ margin: "0 0 4px" }}><div style={{ width: `${(Math.max(etapa, 0) / N) * 100}%` }} /></div>
       <div className="bf-chat-msgs">
         {historico.map((m, i) => (
-          <div key={i} className={`bf-msg ${m.de}`}>{m.anexo && <Paperclip size={12} style={{ marginRight: 4 }} />}{m.txt}</div>
+          m.de === "bot" ? (
+            <div key={i} className="bf-linha">
+              <img src="/assistente.svg" alt="" className="bf-bot mini" style={{ visibility: historico[i + 1]?.de === "bot" ? "hidden" : "visible" }} />
+              <div className="bf-msg bot">{m.txt}</div>
+            </div>
+          ) : (
+            <div key={i} className="bf-msg eu">{m.anexo && <Paperclip size={12} style={{ marginRight: 4 }} />}{m.txt}</div>
+          )
         ))}
         <div ref={fim} />
       </div>
