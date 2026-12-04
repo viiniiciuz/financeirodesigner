@@ -4,8 +4,8 @@ import { Plus, Pencil, Trash2, Link2, ChevronDown, ChevronRight, ArrowUp, ArrowD
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/useAuth";
 import { Button, Card, EmptyState, IconBtn, Badge, Modal, Field, Input, Select, TextArea } from "@/components/ui";
-import { TIPOS_BRIEFING, TIPOS_PERGUNTA, TEM_OPCOES, MODELO_INFO, CORES_DESTAQUE, IDIOMAS, FORMATOS, perguntasSugeridas, novoId } from "@/lib/briefings";
-import { ListOrdered, MessagesSquare, Sun, Moon, Check } from "lucide-react";
+import { TIPOS_BRIEFING, TIPOS_PERGUNTA, TEM_OPCOES, MODELO_INFO, IDIOMAS, FORMATOS, perguntasSugeridas, novoId } from "@/lib/briefings";
+import { ListOrdered, MessagesSquare, Sun, Moon } from "lucide-react";
 
 const dataHora = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
@@ -54,7 +54,7 @@ export default function BriefingsPage() {
     if (perguntas.some((q) => TEM_OPCOES(q.tipo) && q.opcoes.length < 2)) { alert("Perguntas de escolha precisam de pelo menos 2 opções."); return; }
     if (perguntas.length === 0) { alert("Adicione pelo menos uma pergunta."); return; }
     const payload = { titulo: f.titulo.trim(), tipo: f.tipo, descricao: f.descricao || null, perguntas, user_id: userId };
-    if (!faltaAparencia) Object.assign(payload, { para: f.para?.trim() || null, formato: f.formato, idioma: f.idioma, cor: f.cor || null, tema: f.tema });
+    if (!faltaAparencia) Object.assign(payload, { para: f.para?.trim() || null, formato: f.formato, idioma: f.idioma, tema: f.tema });
     const { error } = f.id
       ? await supabase.from("briefings").update(payload).eq("id", f.id)
       : await supabase.from("briefings").insert(payload);
@@ -272,7 +272,7 @@ function BriefingForm({ item, faltaAparencia, onClose, onSave }) {
 
       {faltaAparencia ? (
         <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 14, padding: 12, border: "1px dashed var(--border-strong)", borderRadius: 12 }}>
-          Para escolher formato, idioma e cores, rode no Supabase o arquivo <code>supabase/migracao-007-briefing-aparencia.sql</code>.
+          Para escolher formato, idioma e modo de cor, rode no Supabase o arquivo <code>supabase/migracao-007-briefing-aparencia.sql</code>.
         </div>
       ) : (
         <>
@@ -307,18 +307,6 @@ function BriefingForm({ item, faltaAparencia, onClose, onSave }) {
             </div>
           </div>
 
-          <div style={rotulo}>Cor de destaque</div>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <button type="button" className={`chip ${!f.cor ? "chip-active" : ""}`} onClick={() => set("cor", "")}>Da plataforma</button>
-            {CORES_DESTAQUE.map((c) => (
-              <button key={c} type="button" onClick={() => set("cor", c)} title={c} style={{ width: 26, height: 26, borderRadius: 99, background: c, border: "none", cursor: "pointer", outline: f.cor === c ? "2px solid var(--text)" : "none", outlineOffset: 2, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff" }}>
-                {f.cor === c && <Check size={13} />}
-              </button>
-            ))}
-            <label title="Outra cor" style={{ width: 26, height: 26, borderRadius: 99, overflow: "hidden", cursor: "pointer", background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)", outline: f.cor && !CORES_DESTAQUE.includes(f.cor) ? "2px solid var(--text)" : "none", outlineOffset: 2, position: "relative" }}>
-              <input type="color" value={f.cor || "#2563EB"} onChange={(e) => set("cor", e.target.value)} style={{ opacity: 0, position: "absolute", inset: 0, cursor: "pointer" }} />
-            </label>
-          </div>
         </>
       )}
 

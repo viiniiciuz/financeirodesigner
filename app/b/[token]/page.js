@@ -8,7 +8,6 @@ import { supabase } from "@/lib/supabaseClient";
 import { ANEXO_EXTS, ANEXO_MAX_BYTES, ANEXO_MAX_POR_PERGUNTA, TEXTOS } from "@/lib/briefings";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const HEX = /^#[0-9a-f]{6}$/i;
 const nomeSeguro = (n) => n.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-80);
 const vazia = (q, v, arqs) => (q.tipo === "anexo" ? !(arqs || []).length : Array.isArray(v) ? v.length === 0 : !String(v || "").trim());
 const textoResposta = (q, v, arqs) => (q.tipo === "anexo" ? (arqs || []).map((a) => a.name).join(", ") : Array.isArray(v) ? v.join(", ") : String(v || "").trim());
@@ -89,7 +88,7 @@ export default function ResponderBriefing() {
 
   const t = TEXTOS[b?.idioma] || TEXTOS.pt;
   const escuro = b?.tema === "escuro";
-  const cor = HEX.test(b?.cor || "") ? b.cor : "#0056FF";
+  const cor = "#0056FF"; // cor da identidade do Zentrix em todos os formatos
   const perguntas = b?.perguntas || [];
   const N = perguntas.length;
 
