@@ -7,7 +7,7 @@ export default function DemandasPage() {
       <div className="section-head">
         <div className="section-title">Demandas</div>
       </div>
-      <Quadro onAbrirLista={() => { window.location.href = "/financeiro?aba=freelas"; }} />
+      <Quadro onAbrirLista={() => { window.location.href = "/financeiro"; }} />
     </div>
   );
 }

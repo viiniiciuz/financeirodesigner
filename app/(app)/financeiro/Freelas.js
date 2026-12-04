@@ -100,7 +100,7 @@ export default function Freelas() {
   );
 }
 
-function DemandaForm({ item, clientes, onClose, onSave }) {
+export function DemandaForm({ item, clientes, onClose, onSave }) {
   const [f, setF] = useState({ cliente: "", servico: SERVICO_TIPOS[0], servico_custom: "", descricao: "", data_contratacao: todayISO(), prazo_entrega: "", vencimento_pagamento: "", valor_total: "", observacoes: "", status_trabalho: "nao_iniciado", ...item });
   const [entradaValor, setEntradaValor] = useState("");
   const [entradaForma, setEntradaForma] = useState(FORMAS_PAGAMENTO[0]);
@@ -143,7 +143,7 @@ function DemandaForm({ item, clientes, onClose, onSave }) {
   );
 }
 
-function PagamentosModal({ userId, item, pagamentos, onClose, onChange }) {
+export function PagamentosModal({ userId, item, pagamentos, onClose, onChange }) {
   const [showAdd, setShowAdd] = useState(false);
   const rec = sumPagamentos(pagamentos);
   const rest = Math.max(0, Number(item.valor_total) - rec);
