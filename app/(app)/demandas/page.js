@@ -1,6 +1,13 @@
 "use client";
-import ListaDoDia from "./ListaDoDia";
+import Quadro from "./Quadro";
 
 export default function DemandasPage() {
-  return <ListaDoDia />;
+  return (
+    <div>
+      <div className="section-head">
+        <div className="section-title">Demandas</div>
+      </div>
+      <Quadro onAbrirLista={() => { window.location.href = "/financeiro?aba=freelas"; }} />
+    </div>
+  );
 }

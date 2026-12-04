@@ -7,7 +7,7 @@ import { uploadArquivo, removeArquivo } from "@/lib/storage";
 import { Button, Card, EmptyState, IconBtn, Badge, Modal, Field, Input, Select, TextArea, CurrencyInput, StatCard, FileField } from "@/components/ui";
 import { SERVICO_TIPOS, FORMAS_PAGAMENTO, STATUS_TRABALHO, STATUS_FIN, toBRL, toBRDate, todayISO, sumPagamentos, statusFinanceiroFreela, limparVazios, urlSegura } from "@/lib/helpers";
 
-export default function ListaFreela() {
+export default function Freelas() {
   const { userId } = useAuth();
   const [demandas, setDemandas] = useState([]);
   const [pagamentos, setPagamentos] = useState([]);
@@ -53,7 +53,7 @@ export default function ListaFreela() {
   return (
     <div>
       <div className="section-head">
-        <div className="section-title" style={{ fontSize: 19 }}>Lista e pagamentos</div>
+        <div className="section-title" style={{ fontSize: 19 }}>Freelas</div>
         <Button onClick={() => setModal({})}><Plus size={14} /> Nova demanda</Button>
       </div>
       <Card style={{ padding: 0, overflow: "hidden" }}>

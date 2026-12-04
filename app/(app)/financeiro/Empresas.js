@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/useAuth";
 import { Button, Card, EmptyState, IconBtn, Tag, Badge, Modal, Field, Input, Select, TextArea, CurrencyInput } from "@/components/ui";
 import { FORMAS_PAGAMENTO, STATUS_TRABALHO, STATUS_FIN, toBRL, toBRDate, todayISO, statusFinanceiroEmpresa, MESES_ABREV, limparVazios } from "@/lib/helpers";
 
-export default function TrabalhosEmpresaPage() {
+export default function Empresas() {
   const { userId } = useAuth();
   const [trabalhos, setTrabalhos] = useState([]);
   const [empresas, setEmpresas] = useState([]);
@@ -40,7 +40,7 @@ export default function TrabalhosEmpresaPage() {
   return (
     <div>
       <div className="section-head">
-        <div className="section-title">Trabalhos de Empresa</div>
+        <div className="section-title" style={{ fontSize: 19 }}>Trabalhos de empresa</div>
         <Button onClick={() => setModal({})}><Plus size={14} /> Novo trabalho</Button>
       </div>
       <Card style={{ padding: 0, overflow: "hidden" }}>
