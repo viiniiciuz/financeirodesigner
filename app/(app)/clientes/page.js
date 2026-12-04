@@ -1,12 +1,22 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, CalendarDays, FileSignature } from "lucide-react";
+import { Plus, Pencil, Trash2, CalendarDays, Repeat } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/useAuth";
 import { Button, Card, EmptyState, IconBtn, Tag, Badge, Modal, Field, Input, Select, TextArea, CurrencyInput } from "@/components/ui";
 import { TIPO_CONTRATACAO, toBRL, toBRDate, sumPagamentos, colorForName, limparVazios } from "@/lib/helpers";
 
 const norm = (s) => String(s || "").trim().toLowerCase();
+
+// Próxima data de um pagamento que se repete todo mês no dia "dia" (ajusta meses curtos)
+function proximoPagamento(dia) {
+  const hoje = new Date();
+  let y = hoje.getFullYear(), m = hoje.getMonth();
+  const ultimo = (yy, mm) => new Date(yy, mm + 1, 0).getDate();
+  let d = Math.min(dia, ultimo(y, m));
+  if (d < hoje.getDate()) { m += 1; if (m > 11) { m = 0; y += 1; } d = Math.min(dia, ultimo(y, m)); }
+  return `${String(d).padStart(2, "0")}/${String(m + 1).padStart(2, "0")}/${y}`;
+}
 
 // Monta uma lista só: cada empresa vira um item "empresa" (junto com o cliente de mesmo nome,
 // se existir) e cada cliente sem empresa vira um item "cliente".
@@ -126,7 +136,6 @@ export default function ClientesPage() {
                   <div style={{ minWidth: 0 }}>
                     {e ? <Tag nome={e.nome} cor={e.cor || colorForName(e.nome)} /> : <div style={{ fontWeight: 700, fontSize: 14.5 }}>{c.nome}</div>}
                     <div style={{ marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                      <Badge>{item.tipo === "empresa" ? "Empresa" : "Cliente"}</Badge>
                       {e && !e.ativo && <Badge color="#8B96AB">Inativa</Badge>}
                     </div>
                   </div>
@@ -142,15 +151,24 @@ export default function ClientesPage() {
                   {email && <div>✉️ {email}</div>}
                   {e && <div>Contratação: {e.tipo_contratacao}</div>}
                 </div>
-                {(valorContrato || dataPagamento) && (
-                  <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 10, fontSize: 12.5 }}>
-                    {valorContrato ? <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><FileSignature size={13} /> {toBRL(valorContrato)}</span> : null}
-                    {dataPagamento && <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><CalendarDays size={13} /> {e && e.tipo_contratacao === "Mensal" ? `Todo dia ${parseInt(String(dataPagamento).slice(8, 10), 10)}` : `Pagamento ${toBRDate(dataPagamento)}`}</span>}
-                  </div>
-                )}
-                <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border)", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                  <div style={{ minWidth: 0 }}><div style={{ fontSize: 11, color: "var(--muted)" }}>Faturado</div><div style={{ fontWeight: 700, fontSize: 13, whiteSpace: "nowrap" }}>{toBRL(freelaTotal + empresaTotal)}</div></div>
-                  <div style={{ minWidth: 0 }}><div style={{ fontSize: 11, color: "var(--muted)" }}>Pendente (freela)</div><div style={{ fontWeight: 700, fontSize: 13, color: "#D1A85F", whiteSpace: "nowrap" }}>{toBRL(freelaTotal - freelaRecebido)}</div></div>
+                {(() => {
+                  const mensal = e && e.tipo_contratacao === "Mensal";
+                  const dia = dataPagamento ? parseInt(String(dataPagamento).slice(8, 10), 10) : null;
+                  if (!valorContrato && !dataPagamento) return null;
+                  const linha = { display: "flex", alignItems: "center", gap: 8, fontSize: 13 };
+                  return (
+                    <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+                      {valorContrato ? <div style={{ fontWeight: 700, fontSize: 20 }}>{toBRL(valorContrato)}{mensal ? "/mês" : ""}</div> : null}
+                      {dataPagamento && mensal && dia ? <>
+                        <div style={linha}><Repeat size={14} /> Vencimento: todo dia {dia}</div>
+                        <div style={linha}><CalendarDays size={14} /> Próximo pagamento: {proximoPagamento(dia)}</div>
+                      </> : dataPagamento ? <div style={linha}><CalendarDays size={14} /> Pagamento: {toBRDate(dataPagamento)}</div> : null}
+                    </div>
+                  );
+                })()}
+                <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border)", display: "grid", gridTemplateColumns: e ? "1fr" : "1fr 1fr", gap: 10 }}>
+                  <div style={{ minWidth: 0 }}><div style={{ fontSize: 11, color: "var(--muted)" }}>Faturado</div><div style={{ fontWeight: 700, fontSize: 13, whiteSpace: "nowrap" }}>{toBRL(e ? empresaTotal : freelaTotal)}</div></div>
+                  {!e && <div style={{ minWidth: 0 }}><div style={{ fontSize: 11, color: "var(--muted)" }}>Pendente (freela)</div><div style={{ fontWeight: 700, fontSize: 13, color: "#D1A85F", whiteSpace: "nowrap" }}>{toBRL(freelaTotal - freelaRecebido)}</div></div>}
                 </div>
               </Card>
             );
