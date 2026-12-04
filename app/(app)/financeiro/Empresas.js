@@ -82,7 +82,7 @@ export default function Empresas() {
   );
 }
 
-function TrabalhoForm({ userId, item, empresas, onClose, onSave }) {
+export function TrabalhoForm({ userId, item, empresas, onClose, onSave }) {
   const [f, setF] = useState({ empresa_id: empresas[0]?.id || "", servico: "", descricao: "", data: todayISO(), mes_referencia: todayISO().slice(0, 7) + "-01", valor: "", data_prevista_pagamento: "", status: "em_andamento", observacoes: "", pago: false, data_pagamento: "", forma_pagamento: FORMAS_PAGAMENTO[0], nf_numero: "", nf_data_emissao: "", ...item });
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
 
