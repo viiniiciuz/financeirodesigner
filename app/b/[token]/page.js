@@ -43,7 +43,8 @@ export default function ResponderBriefing() {
     setErro("");
     if (!nome.trim()) { setErro("Preencha seu nome."); return; }
     for (const q of briefing.perguntas) {
-      const vazio = q.tipo === "anexo" ? !(arquivos[q.id] || []).length : !String(resp[q.id] || "").trim();
+      const v = resp[q.id];
+      const vazio = q.tipo === "anexo" ? !(arquivos[q.id] || []).length : Array.isArray(v) ? v.length === 0 : !String(v || "").trim();
       if (q.obrigatoria && vazio) { setErro(`Responda: "${q.texto}"`); return; }
     }
     setEnviando(true);
@@ -60,7 +61,8 @@ export default function ResponderBriefing() {
           }
           respostas.push({ pergunta_id: q.id, pergunta: q.texto, tipo: q.tipo, arquivos: enviados });
         } else {
-          respostas.push({ pergunta_id: q.id, pergunta: q.texto, tipo: q.tipo, resposta: String(resp[q.id] || "").trim().slice(0, 5000) });
+          const v = resp[q.id];
+          respostas.push({ pergunta_id: q.id, pergunta: q.texto, tipo: q.tipo, resposta: (Array.isArray(v) ? v.join(", ") : String(v || "")).trim().slice(0, 5000) });
         }
       }
       const { error } = await supabase.rpc("responder_briefing", { p_token: token, p_nome: nome.trim(), p_email: email.trim(), p_respostas: respostas });
@@ -104,6 +106,25 @@ export default function ResponderBriefing() {
             <Field key={q.id} label={`${i + 1}. ${q.texto}${q.obrigatoria ? " *" : ""}`}>
               {q.tipo === "texto" && <Input value={resp[q.id] || ""} onChange={(e) => setResp((p) => ({ ...p, [q.id]: e.target.value }))} maxLength={500} />}
               {q.tipo === "texto_longo" && <TextArea value={resp[q.id] || ""} onChange={(e) => setResp((p) => ({ ...p, [q.id]: e.target.value }))} maxLength={5000} style={{ minHeight: 96 }} />}
+              {(q.tipo === "escolha" || q.tipo === "caixas") && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 2 }}>
+                  {(q.opcoes || []).map((o) => {
+                    const multi = q.tipo === "caixas";
+                    const marcado = multi ? (resp[q.id] || []).includes(o) : resp[q.id] === o;
+                    const alternar = () => setResp((p) => {
+                      if (!multi) return { ...p, [q.id]: o };
+                      const atual = p[q.id] || [];
+                      return { ...p, [q.id]: atual.includes(o) ? atual.filter((x) => x !== o) : [...atual, o] };
+                    });
+                    return (
+                      <label key={o} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, cursor: "pointer" }}>
+                        <input type={multi ? "checkbox" : "radio"} name={q.id} checked={marcado} onChange={alternar} style={{ width: 16, height: 16, accentColor: "var(--lime)" }} />
+                        {o}
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
               {q.tipo === "anexo" && (
                 <div>
                   <input id={`arq-${q.id}`} type="file" multiple accept={ANEXO_EXTS.map((x) => "." + x).join(",")} style={{ display: "none" }}

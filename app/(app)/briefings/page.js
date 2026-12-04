@@ -4,7 +4,7 @@ import { Plus, Pencil, Trash2, Link2, ChevronDown, ChevronRight, ArrowUp, ArrowD
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/useAuth";
 import { Button, Card, EmptyState, IconBtn, Badge, Modal, Field, Input, Select, TextArea } from "@/components/ui";
-import { TIPOS_BRIEFING, TIPOS_PERGUNTA, perguntasSugeridas, novoId } from "@/lib/briefings";
+import { TIPOS_BRIEFING, TIPOS_PERGUNTA, TEM_OPCOES, MODELO_INFO, perguntasSugeridas, novoId } from "@/lib/briefings";
 
 const dataHora = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
@@ -44,7 +44,10 @@ export default function BriefingsPage() {
 
   const salvar = async (f) => {
     if (!f.titulo.trim()) { alert("Dê um título ao briefing."); return; }
-    const perguntas = f.perguntas.map((q) => ({ ...q, texto: q.texto.trim() })).filter((q) => q.texto);
+    const perguntas = f.perguntas
+      .map((q) => ({ ...q, texto: q.texto.trim(), ...(TEM_OPCOES(q.tipo) ? { opcoes: (q.opcoes || []).map((o) => o.trim()).filter(Boolean) } : {}) }))
+      .filter((q) => q.texto);
+    if (perguntas.some((q) => TEM_OPCOES(q.tipo) && q.opcoes.length < 2)) { alert("Perguntas de escolha precisam de pelo menos 2 opções."); return; }
     if (perguntas.length === 0) { alert("Adicione pelo menos uma pergunta."); return; }
     const payload = { titulo: f.titulo.trim(), tipo: f.tipo, descricao: f.descricao || null, perguntas, user_id: userId };
     const { error } = f.id
@@ -117,6 +120,7 @@ export default function BriefingsPage() {
                         <div key={q.id || i}>
                           {i + 1}. {q.texto}{q.obrigatoria ? " *" : ""}
                           {q.tipo === "anexo" && <span style={{ color: "var(--muted)", fontSize: 12 }}> <Paperclip size={11} /> anexo</span>}
+                          {TEM_OPCOES(q.tipo) && <span style={{ color: "var(--muted)", fontSize: 12 }}> ({(q.opcoes || []).join(" · ")})</span>}
                         </div>
                       ))}
                     </div>
@@ -207,9 +211,9 @@ function Respostas({ respostas, briefings, onMudou }) {
 function BriefingForm({ item, onClose, onSave }) {
   const [f, setF] = useState({
     id: item.id || null,
-    titulo: item.titulo || "",
+    titulo: item.titulo ?? (MODELO_INFO[item.tipo || TIPOS_BRIEFING[0]]?.titulo || ""),
     tipo: item.tipo || TIPOS_BRIEFING[0],
-    descricao: item.descricao || "",
+    descricao: item.descricao ?? (MODELO_INFO[item.tipo || TIPOS_BRIEFING[0]]?.descricao || ""),
     perguntas: item.perguntas?.length ? item.perguntas : perguntasSugeridas(item.tipo || TIPOS_BRIEFING[0]),
   });
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
@@ -221,7 +225,8 @@ function BriefingForm({ item, onClose, onSave }) {
   };
   const usarSugeridas = () => {
     if (f.perguntas.some((q) => q.texto.trim()) && !confirm("Trocar as perguntas atuais pelas sugeridas para este tipo?")) return;
-    set("perguntas", perguntasSugeridas(f.tipo));
+    const info = MODELO_INFO[f.tipo] || {};
+    setF((p) => ({ ...p, perguntas: perguntasSugeridas(f.tipo), titulo: p.titulo.trim() ? p.titulo : info.titulo || p.titulo, descricao: p.descricao.trim() ? p.descricao : info.descricao || p.descricao }));
   };
 
   return (
@@ -245,7 +250,7 @@ function BriefingForm({ item, onClose, onSave }) {
               <Input value={q.texto} onChange={(e) => setQ(q.id, "texto", e.target.value)} placeholder="Escreva a pergunta" />
             </div>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", paddingLeft: 26 }}>
-              <Select value={q.tipo} onChange={(e) => setQ(q.id, "tipo", e.target.value)} style={{ width: "auto", padding: "6px 10px", fontSize: 12.5 }}>
+              <Select value={q.tipo} onChange={(e) => set("perguntas", f.perguntas.map((x) => (x.id === q.id ? { ...x, tipo: e.target.value, opcoes: TEM_OPCOES(e.target.value) ? x.opcoes || ["Opção 1", "Opção 2"] : undefined } : x)))} style={{ width: "auto", padding: "6px 10px", fontSize: 12.5 }}>
                 {TIPOS_PERGUNTA.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
               </Select>
               <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: "var(--muted)", cursor: "pointer" }}>
@@ -257,6 +262,12 @@ function BriefingForm({ item, onClose, onSave }) {
                 <IconBtn icon={Trash2} title="Remover pergunta" danger onClick={() => set("perguntas", f.perguntas.filter((x) => x.id !== q.id))} />
               </div>
             </div>
+            {TEM_OPCOES(q.tipo) && (
+              <div style={{ paddingLeft: 26 }}>
+                <TextArea value={(q.opcoes || []).join("\n")} onChange={(e) => setQ(q.id, "opcoes", e.target.value.split("\n"))} placeholder="Uma opção por linha" style={{ minHeight: 60, fontSize: 12.5 }} />
+                <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>Uma opção por linha</div>
+              </div>
+            )}
           </div>
         ))}
       </div>
