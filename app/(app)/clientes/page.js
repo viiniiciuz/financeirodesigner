@@ -1,12 +1,19 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, CalendarDays, Repeat } from "lucide-react";
+import { Plus, Pencil, Trash2, CalendarDays, Repeat, Check } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/useAuth";
 import { Button, Card, EmptyState, IconBtn, Tag, Badge, Modal, Field, Input, Select, TextArea, CurrencyInput } from "@/components/ui";
-import { TIPO_CONTRATACAO, toBRL, toBRDate, sumPagamentos, colorForName, limparVazios } from "@/lib/helpers";
+import { TIPO_CONTRATACAO, toBRL, toBRDate, sumPagamentos, colorForName, limparVazios, mensalidadesAbertas, confirmarMensalidade, todayISO } from "@/lib/helpers";
 
 const norm = (s) => String(s || "").trim().toLowerCase();
+
+// Data (dd/mm/aaaa) do dia "dia" no mês seguinte ao atual
+function diaNoProximoMes(dia) {
+  const h = new Date(); const y = h.getMonth() === 11 ? h.getFullYear() + 1 : h.getFullYear(); const m = (h.getMonth() + 1) % 12;
+  const d = Math.min(dia, new Date(y, m + 1, 0).getDate());
+  return `${String(d).padStart(2, "0")}/${String(m + 1).padStart(2, "0")}/${y}`;
+}
 
 // Próxima data de um pagamento que se repete todo mês no dia "dia" (ajusta meses curtos)
 function proximoPagamento(dia) {
@@ -47,6 +54,13 @@ export default function ClientesPage() {
 
   useEffect(() => { if (userId) load(); }, [userId]);
 
+  async function confirmar(m, nome) {
+    if (!confirm(`Confirmar o pagamento de ${toBRL(m.valor)} de ${nome}?`)) return;
+    const { error } = await confirmarMensalidade(supabase, userId, m);
+    if (error) return alert("Não foi possível confirmar. Tente novamente.");
+    load();
+  }
+
   async function load() {
     setLoading(true);
     const [c, e, d, p, t, teste] = await Promise.all([
@@ -54,7 +68,7 @@ export default function ClientesPage() {
       supabase.from("empresas").select("*").order("created_at", { ascending: true }),
       supabase.from("demandas_freela").select("id, cliente, valor_total"),
       supabase.from("pagamentos_freela").select("demanda_id, valor"),
-      supabase.from("trabalhos_empresa").select("empresa_id, valor"),
+      supabase.from("trabalhos_empresa").select("empresa_id, valor, servico, mes_referencia"),
       supabase.from("clientes").select("valor_contrato").limit(1),
     ]);
     setClientes(c.data || []); setEmpresas(e.data || []); setDemandas(d.data || []); setPagamentos(p.data || []); setTrabalhos(t.data || []);
@@ -153,6 +167,7 @@ export default function ClientesPage() {
                 </div>
                 {(() => {
                   const mensal = e && e.tipo_contratacao === "Mensal";
+                  const aberta = mensal ? mensalidadesAbertas([e], trabalhos)[0] : null;
                   const dia = dataPagamento ? parseInt(String(dataPagamento).slice(8, 10), 10) : null;
                   if (!valorContrato && !dataPagamento) return null;
                   const linha = { display: "flex", alignItems: "center", gap: 8, fontSize: 13 };
@@ -161,7 +176,17 @@ export default function ClientesPage() {
                       {valorContrato ? <div style={{ fontWeight: 700, fontSize: 20 }}>{toBRL(valorContrato)}{mensal ? "/mês" : ""}</div> : null}
                       {dataPagamento && mensal && dia ? <>
                         <div style={linha}><Repeat size={14} /> Vencimento: todo dia {dia}</div>
-                        <div style={linha}><CalendarDays size={14} /> Próximo pagamento: {proximoPagamento(dia)}</div>
+                        {aberta ? (
+                          <div style={{ ...linha, flexWrap: "wrap" }}>
+                            <CalendarDays size={14} style={{ color: aberta.status === "atrasado" ? "var(--danger)" : undefined }} />
+                            <span style={{ color: aberta.status === "atrasado" ? "var(--danger)" : undefined, fontWeight: aberta.status === "atrasado" ? 700 : 400 }}>
+                              {aberta.status === "atrasado" ? "Atrasado" : "Próximo pagamento"}: {toBRDate(aberta.vencimento)}
+                            </span>
+                            <button className="fin-link" onClick={() => confirmar(aberta, e.nome)}><Check size={14} /> Confirmar pagamento</button>
+                          </div>
+                        ) : (
+                          <div style={linha}><CalendarDays size={14} /> {String(dataPagamento).slice(0, 7) > todayISO().slice(0, 7) ? `Primeiro pagamento: ${toBRDate(dataPagamento)}` : <>Próximo pagamento: {diaNoProximoMes(dia)} <span style={{ color: "var(--success)", fontWeight: 700 }}>· mês pago</span></>}</div>
+                        )}
                       </> : dataPagamento ? <div style={linha}><CalendarDays size={14} /> Pagamento: {toBRDate(dataPagamento)}</div> : null}
                     </div>
                   );

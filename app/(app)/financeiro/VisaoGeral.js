@@ -7,7 +7,7 @@ import { Card, EmptyState, Button, IconBtn, Modal } from "@/components/ui";
 import CobrancaModal from "@/components/CobrancaModal";
 import { DemandaForm, PagamentosModal } from "./Freelas";
 import { TrabalhoForm } from "./Empresas";
-import { MESES, toBRL, toBRDate, todayISO, statusFinanceiroEmpresa, statusFinanceiroFreela, sumPagamentos, urlSegura, limparVazios } from "@/lib/helpers";
+import { MESES, toBRL, toBRDate, todayISO, statusFinanceiroEmpresa, statusFinanceiroFreela, sumPagamentos, urlSegura, limparVazios, mensalidadesAbertas, confirmarMensalidade } from "@/lib/helpers";
 
 const diasAte = (iso) => {
   if (!iso) return null;
@@ -98,6 +98,9 @@ export default function Financeiro() {
     const e = empresasMap[t.empresa_id];
     emAberto.push({ key: "e" + t.id, tipo: "Empresa", nome: e?.nome || "—", contato: e?.responsavel || "", servico: t.servico, saldo: Number(t.valor || 0), total: Number(t.valor || 0), vencimento: t.data_prevista_pagamento, status: st, telefone: e?.telefone || "", trabalho: t });
   });
+  mensalidadesAbertas(db.empresas, db.trabalhos).forEach((m) => {
+    emAberto.push({ key: "m" + m.empresa.id + m.mes_referencia, tipo: "Empresa", nome: m.empresa.nome, contato: m.empresa.responsavel || "", servico: `Mensalidade ${MESES[Number(m.mes_referencia.slice(5, 7)) - 1]}`, saldo: m.valor, total: m.valor, vencimento: m.vencimento, status: m.status, telefone: m.empresa.telefone || "", mensal: m });
+  });
   emAberto.sort((a, b) => (a.vencimento || "9999").localeCompare(b.vencimento || "9999"));
 
   // O que foi pago aparece em "Pagamentos" só no mês do pagamento; depois fica só no Histórico
@@ -149,6 +152,12 @@ export default function Financeiro() {
   };
   const receber = async (i) => {
     if (i.demanda) { setPagFreela(i.demanda); return; }
+    if (i.mensal) {
+      if (!confirm(`Confirmar o pagamento de ${toBRL(i.saldo)} de ${i.nome} (${i.servico})?`)) return;
+      const { error } = await confirmarMensalidade(supabase, userId, i.mensal);
+      if (error) return alert("Não foi possível confirmar. Tente novamente.");
+      load(); return;
+    }
     if (!confirm(`Marcar ${toBRL(i.saldo)} de ${i.nome} como recebido hoje?`)) return;
     await supabase.from("trabalhos_empresa").update({ pago: true, data_pagamento: todayISO() }).eq("id", i.trabalho.id);
     load();
@@ -242,8 +251,8 @@ export default function Financeiro() {
                             {i.nf && <a href={urlSegura(i.nf)} target="_blank" rel="noreferrer" title="Nota fiscal" style={{ color: "var(--muted)" }}><FileText size={14} /></a>}
                           </>
                         )}
-                        <IconBtn icon={Pencil} title="Editar" onClick={() => editar(i)} />
-                        {g.modo === "aberto" && <IconBtn icon={Trash2} title="Excluir" danger onClick={() => excluir(i)} />}
+                        {!i.mensal && <IconBtn icon={Pencil} title="Editar" onClick={() => editar(i)} />}
+                        {g.modo === "aberto" && !i.mensal && <IconBtn icon={Trash2} title="Excluir" danger onClick={() => excluir(i)} />}
                       </span>
                     </div>
                   ))}

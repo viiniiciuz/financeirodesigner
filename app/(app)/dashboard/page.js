@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/useAuth";
 import { useTheme, chartColors } from "@/lib/theme";
 import { StatCard, Card, EmptyState, Badge, IconBtn } from "@/components/ui";
-import { STATUS_FIN, toBRL, toBRDate, sumPagamentos, statusFinanceiroFreela, statusFinanceiroEmpresa, MESES_ABREV, recebidoNoMes, despesasDoMes } from "@/lib/helpers";
+import { STATUS_FIN, toBRL, toBRDate, sumPagamentos, statusFinanceiroFreela, statusFinanceiroEmpresa, MESES_ABREV, recebidoNoMes, despesasDoMes, mensalidadesAbertas } from "@/lib/helpers";
 
 export default function DashboardPage() {
   const { userId } = useAuth();
@@ -56,11 +56,13 @@ export default function DashboardPage() {
   const empresaMes = trabalhos.filter((t) => inMonth(t.mes_referencia || t.data, curYear, curMonth));
 
   const fatFreela = freelaMes.reduce((a, d) => a + Number(d.valor_total || 0), 0);
-  const fatEmpresa = empresaMes.reduce((a, t) => a + Number(t.valor || 0), 0);
+  const mensalidades = mensalidadesAbertas(empresas, trabalhos);
+  const mensalidadesMes = mensalidades.filter((m) => inMonth(m.mes_referencia, curYear, curMonth));
+  const fatEmpresa = empresaMes.reduce((a, t) => a + Number(t.valor || 0), 0) + mensalidadesMes.reduce((a, m) => a + m.valor, 0);
   const fatTotal = fatFreela + fatEmpresa;
 
   const pendFreela = freelaMes.reduce((a, d) => a + Math.max(0, Number(d.valor_total) - sumPagamentos(pagsDe(d.id))), 0);
-  const pendEmpresa = empresaMes.filter((t) => !t.pago).reduce((a, t) => a + Number(t.valor || 0), 0);
+  const pendEmpresa = empresaMes.filter((t) => !t.pago).reduce((a, t) => a + Number(t.valor || 0), 0) + mensalidadesMes.reduce((a, m) => a + m.valor, 0);
   const pendTotal = pendFreela + pendEmpresa;
   const recTotal = fatTotal - pendTotal;
 
@@ -74,8 +76,8 @@ export default function DashboardPage() {
 
   const allStFreela = demandas.map((d) => statusFinanceiroFreela(d, pagsDe(d.id)));
   const allStEmpresa = trabalhos.map(statusFinanceiroEmpresa);
-  const pagamentosPendentes = allStFreela.filter((s) => s === "pendente" || s === "parcial").length + allStEmpresa.filter((s) => s === "pendente").length;
-  const pagamentosAtrasados = allStFreela.filter((s) => s === "atrasado").length + allStEmpresa.filter((s) => s === "atrasado").length;
+  const pagamentosPendentes = allStFreela.filter((s) => s === "pendente" || s === "parcial").length + allStEmpresa.filter((s) => s === "pendente").length + mensalidades.filter((m) => m.status === "pendente").length;
+  const pagamentosAtrasados = allStFreela.filter((s) => s === "atrasado").length + allStEmpresa.filter((s) => s === "atrasado").length + mensalidades.filter((m) => m.status === "atrasado").length;
 
   // últimos 6 meses
   const chartMonths = [];
@@ -91,6 +93,7 @@ export default function DashboardPage() {
   const upcoming = [];
   demandas.forEach((d) => { const st = statusFinanceiroFreela(d, pagsDe(d.id)); if (st !== "pago" && st !== "cancelado") upcoming.push({ nome: d.cliente, valor: Number(d.valor_total) - sumPagamentos(pagsDe(d.id)), venc: d.vencimento_pagamento, status: st }); });
   trabalhos.forEach((t) => { const st = statusFinanceiroEmpresa(t); if (st !== "pago" && st !== "cancelado") upcoming.push({ nome: empresasMap[t.empresa_id]?.nome || "—", valor: t.valor, venc: t.data_prevista_pagamento, status: st }); });
+  mensalidades.forEach((m) => upcoming.push({ nome: m.empresa.nome, valor: m.valor, venc: m.vencimento, status: m.status }));
   upcoming.sort((a, b) => (a.venc || "9999").localeCompare(b.venc || "9999"));
 
   return (
