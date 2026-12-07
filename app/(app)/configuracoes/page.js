@@ -5,6 +5,7 @@ import { Check, ShieldCheck } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/useAuth";
 import { Button, Card, Field, Input, Select } from "@/components/ui";
+import AgendaGoogle from "./AgendaGoogle";
 
 export default function ConfiguracoesPage() {
   const { userId } = useAuth();
@@ -56,6 +57,7 @@ export default function ConfiguracoesPage() {
         <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>Encerra sua sessão em todos os aparelhos e navegadores. Use se perdeu um dispositivo ou suspeita de acesso indevido.</div>
         <Button variant="secondary" onClick={sairTodos}>Sair de todos os dispositivos</Button>
       </Card>
+      <AgendaGoogle />
     </div>
   );
 }
