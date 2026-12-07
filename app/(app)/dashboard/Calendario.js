@@ -21,6 +21,7 @@ export default function Calendario({ eventos }) {
   const [mes, setMes] = useState(Number(hoje.slice(5, 7)) - 1);
   const [aberto, setAberto] = useState(null);
   const [google, setGoogle] = useState([]);
+  const [aviso, setAviso] = useState("");
 
   // Eventos do Google Agenda (se conectada em Configurações): mês visível com folga de uma semana
   useEffect(() => {
@@ -33,8 +34,9 @@ export default function Calendario({ eventos }) {
         const ini = iso(ano, mes, 1), f = new Date(ano, mes + 1, 7);
         const r = await fetch(`/api/agenda?inicio=${ini}&fim=${iso(f.getFullYear(), f.getMonth(), f.getDate())}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
         const j = await r.json();
+        if (vivo) setAviso(!r.ok ? "Não foi possível consultar o Google Agenda agora." : j.erro ? j.erro : j.conectado && (!j.eventos || j.eventos.length === 0) ? "Google Agenda conectada, sem eventos neste mês." : "");
         if (vivo) setGoogle(Array.isArray(j.eventos) ? j.eventos.map((e) => ({ data: e.data, titulo: e.hora ? `${e.hora} ${e.titulo}` : e.titulo, tipo: "google" })) : []);
-      } catch { if (vivo) setGoogle([]); }
+      } catch { if (vivo) { setGoogle([]); setAviso("Não foi possível consultar o Google Agenda agora."); } }
     })();
     return () => { vivo = false; };
   }, [ano, mes]);
@@ -99,6 +101,7 @@ export default function Calendario({ eventos }) {
           <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: COR[k].fg }} />{l}</span>
         ))}
       </div>
+      {aviso && <div style={{ marginTop: 8, fontSize: 11.5, color: "var(--muted)" }}>{aviso}</div>}
     </Card>
   );
 }
