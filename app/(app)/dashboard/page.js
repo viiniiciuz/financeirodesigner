@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import { TrendingUp, CheckCircle2, Clock, KanbanSquare, Receipt, PiggyBank, Eye, EyeOff } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { CircleDashed, ChevronDown, ChevronRight } from "lucide-react";
+import Calendario from "./Calendario";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/useAuth";
 import { useTheme, chartColors } from "@/lib/theme";
-import { StatCard, Card, EmptyState, Badge, IconBtn } from "@/components/ui";
-import { STATUS_FIN, toBRL, toBRDate, sumPagamentos, statusFinanceiroFreela, statusFinanceiroEmpresa, MESES_ABREV, recebidoNoMes, despesasDoMes, mensalidadesAbertas } from "@/lib/helpers";
+import { StatCard, Card, EmptyState, IconBtn } from "@/components/ui";
+import { toBRL, toBRDate, sumPagamentos, statusFinanceiroFreela, statusFinanceiroEmpresa, MESES_ABREV, recebidoNoMes, despesasDoMes, mensalidadesAbertas, todayISO } from "@/lib/helpers";
 
 export default function DashboardPage() {
   const { userId } = useAuth();
@@ -24,6 +26,7 @@ export default function DashboardPage() {
   useEffect(() => { if (userId) load(); }, [userId]);
 
   // Olhinho: os valores em R$ começam escondidos toda vez que o dashboard abre; só aparecem ao clicar
+  const [fechadosDem, setFechadosDem] = useState({});
   const [oculto, setOculto] = useState(true);
   const alternarOculto = () => setOculto((o) => !o);
   const money = (v) => (oculto ? "R$ ••••••" : toBRL(v));
@@ -88,7 +91,6 @@ export default function DashboardPage() {
     return { name: `${MESES_ABREV[m]}/${String(y).slice(2)}`, total: fF.reduce((a, d) => a + Number(d.valor_total || 0), 0) + fE.reduce((a, t) => a + Number(t.valor || 0), 0) };
   });
 
-  const pieData = [{ name: "Freelancer", value: fatFreela, color: C.bar }, { name: "Empresas", value: fatEmpresa, color: C.pie2 }];
 
   const upcoming = [];
   demandas.forEach((d) => { const st = statusFinanceiroFreela(d, pagsDe(d.id)); if (st !== "pago" && st !== "cancelado") upcoming.push({ nome: d.cliente, valor: Number(d.valor_total) - sumPagamentos(pagsDe(d.id)), venc: d.vencimento_pagamento, status: st }); });
@@ -96,9 +98,32 @@ export default function DashboardPage() {
   mensalidades.forEach((m) => upcoming.push({ nome: m.empresa.nome, valor: m.valor, venc: m.vencimento, status: m.status }));
   upcoming.sort((a, b) => (a.venc || "9999").localeCompare(b.venc || "9999"));
 
+  // ---- Demandas (estilo ClickUp) e eventos do calendário ----
+  const hojeISO = todayISO();
+  const diasAte = (iso) => { const [y, m, d] = iso.split("-").map(Number); const h = new Date(); h.setHours(0, 0, 0, 0); return Math.round((new Date(y, m - 1, d) - h) / 86400000); };
+  const servicoDe = (d) => (d.servico === "Outros" ? d.servico_custom || "Outros" : d.servico || "Demanda");
+  const tarefas = [
+    ...demandas.filter((d) => aberta(d.status_trabalho) && d.prazo_entrega).map((d) => ({ key: "d" + d.id, titulo: servicoDe(d), sub: d.cliente, prazo: String(d.prazo_entrega).slice(0, 10) })),
+    ...cards.filter((x) => aberta(x.status) && x.prazo).map((x) => ({ key: "c" + x.id, titulo: x.titulo, sub: x.etiqueta || "Quadro", prazo: String(x.prazo).slice(0, 10) })),
+  ].map((t) => ({ ...t, dias: diasAte(t.prazo) })).sort((a, b) => a.prazo.localeCompare(b.prazo));
+  const gruposTarefas = [
+    { key: "atraso", label: "Em atraso", cor: "var(--danger)", itens: tarefas.filter((t) => t.dias < 0) },
+    { key: "hoje", label: "Hoje", cor: "#D1A85F", itens: tarefas.filter((t) => t.dias === 0) },
+    { key: "amanha", label: "Amanhã", cor: "var(--text)", itens: tarefas.filter((t) => t.dias === 1) },
+    { key: "prox", label: "Próximos", cor: "var(--muted)", itens: tarefas.filter((t) => t.dias > 1) },
+  ].filter((g) => g.itens.length);
+  const quando = (t) => (t.dias < -1 ? `há ${-t.dias} dias` : t.dias === -1 ? "Ontem" : t.dias === 0 ? "Hoje" : t.dias === 1 ? "Amanhã" : toBRDate(t.prazo).slice(0, 5));
+  const eventos = [
+    ...tarefas.map((t) => ({ data: t.prazo, titulo: `${t.titulo} · ${t.sub}`, tipo: t.dias < 0 ? "atrasado" : "demanda" })),
+    ...upcoming.filter((u) => u.venc).map((u) => ({ data: String(u.venc).slice(0, 10), titulo: `${u.nome} · ${money(u.valor)}`, tipo: u.status === "atrasado" ? "atrasado" : "receber" })),
+  ];
+  const hora = new Date().getHours();
+  const saudacao = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
+
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, gap: 10 }}>
+        <div style={{ fontSize: 22, fontWeight: 700 }}>{saudacao}, Vinicius</div>
         <IconBtn icon={oculto ? EyeOff : Eye} title={oculto ? "Mostrar valores" : "Ocultar valores"} onClick={alternarOculto} />
       </div>
       <div className="grid-4">
@@ -134,37 +159,35 @@ export default function DashboardPage() {
           </ResponsiveContainer>
         </Card>
         <Card style={{ padding: 20 }}>
-          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 12 }}>Origem do faturamento</div>
-          <ResponsiveContainer width="100%" height={200}>
-            <PieChart>
-              <Pie data={pieData} dataKey="value" nameKey="name" innerRadius={55} outerRadius={80} paddingAngle={3}>
-                {pieData.map((p, i) => <Cell key={i} fill={p.color} stroke="none" />)}
-              </Pie>
-              <Tooltip contentStyle={{ background: C.tipBg, border: `1px solid ${C.tipBorder}`, borderRadius: 12, fontSize: 12.5, color: C.tipText }} itemStyle={{ color: C.tipText }} cursor={{ fill: C.cursor }} formatter={(v) => money(v)} />
-            </PieChart>
-          </ResponsiveContainer>
+          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>Demandas</div>
+          {gruposTarefas.length === 0 ? <EmptyState text="Nenhuma demanda com prazo." /> : (
+            <div style={{ maxHeight: 290, overflowY: "auto" }}>
+              {gruposTarefas.map((g) => {
+                const fechado = fechadosDem[g.key];
+                return (
+                  <div key={g.key}>
+                    <button onClick={() => setFechadosDem((p) => ({ ...p, [g.key]: !p[g.key] }))} style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", background: "none", border: "none", padding: "8px 0 4px", cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 700, color: g.cor }}>
+                      {fechado ? <ChevronRight size={14} /> : <ChevronDown size={14} />}{g.label}<span style={{ color: "var(--muted)", fontWeight: 500 }}>{g.itens.length}</span>
+                    </button>
+                    {!fechado && g.itens.map((t) => (
+                      <div key={t.key} style={{ display: "grid", gridTemplateColumns: "18px minmax(0, 1fr) auto", gap: 8, alignItems: "center", padding: "7px 0", borderTop: "1px solid var(--border)" }}>
+                        <CircleDashed size={16} style={{ color: t.dias < 0 ? "var(--danger)" : "var(--muted)" }} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 11, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.sub}</div>
+                          <div style={{ fontWeight: 600, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.titulo}</div>
+                        </div>
+                        <div style={{ fontSize: 12.5, fontWeight: 600, color: g.key === "atraso" ? "var(--danger)" : g.key === "hoje" ? "#D1A85F" : "var(--muted)" }}>{quando(t)}</div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </Card>
       </div>
 
-      <Card style={{ padding: 20, marginTop: 14 }}>
-        <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10 }}>Próximos recebimentos</div>
-        {upcoming.length === 0 ? <EmptyState text="Nenhum recebimento pendente." /> : (
-          <div className="mini-table">
-            {upcoming.slice(0, 8).map((p, i) => (
-              <div className="mini-row" key={i}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>{p.nome}</div>
-                  <div style={{ fontSize: 11.5, color: "var(--muted)" }}>Vencimento: {toBRDate(p.venc)}</div>
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3 }}>
-                  <div style={{ fontWeight: 700, fontSize: 13 }}>{money(p.valor)}</div>
-                  <Badge color={STATUS_FIN[p.status].color} bg={STATUS_FIN[p.status].bg}>{STATUS_FIN[p.status].label}</Badge>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      <Calendario eventos={eventos} />
     </div>
   );
 }
