@@ -7,6 +7,7 @@ import { Card, EmptyState, Button, IconBtn, Modal } from "@/components/ui";
 import CobrancaModal from "@/components/CobrancaModal";
 import { DemandaForm, PagamentosModal } from "./Freelas";
 import { TrabalhoForm } from "./Empresas";
+import ConfirmarMensalidade from "@/components/ConfirmarMensalidade";
 import { MESES, toBRL, toBRDate, todayISO, statusFinanceiroEmpresa, statusFinanceiroFreela, sumPagamentos, urlSegura, limparVazios, mensalidadesAbertas, confirmarMensalidade } from "@/lib/helpers";
 
 const diasAte = (iso) => {
@@ -50,6 +51,7 @@ export default function Financeiro() {
   const [formFreela, setFormFreela] = useState(null);
   const [formEmpresa, setFormEmpresa] = useState(null);
   const [pagFreela, setPagFreela] = useState(null);
+  const [confirmando, setConfirmando] = useState(null);
 
   useEffect(() => {
     try { if (new URLSearchParams(window.location.search).get("aba") === "historico") setAba("historico"); } catch {}
@@ -99,7 +101,7 @@ export default function Financeiro() {
     emAberto.push({ key: "e" + t.id, tipo: "Empresa", nome: e?.nome || "—", contato: e?.responsavel || "", servico: t.servico, saldo: Number(t.valor || 0), total: Number(t.valor || 0), vencimento: t.data_prevista_pagamento, status: st, telefone: e?.telefone || "", trabalho: t });
   });
   mensalidadesAbertas(db.empresas, db.trabalhos).forEach((m) => {
-    emAberto.push({ key: "m" + m.empresa.id + m.mes_referencia, tipo: "Empresa", nome: m.empresa.nome, contato: m.empresa.responsavel || "", servico: `Mensalidade ${MESES[Number(m.mes_referencia.slice(5, 7)) - 1]}`, saldo: m.valor, total: m.valor, vencimento: m.vencimento, status: m.status, telefone: m.empresa.telefone || "", mensal: m });
+    emAberto.push({ key: "m" + m.empresa.id + m.mes_referencia, tipo: "Empresa", nome: m.empresa.nome, contato: m.empresa.responsavel || "", servico: `Mensalidade ${MESES[Number(m.mes_referencia.slice(5, 7)) - 1]}${m.empresa.valor_hora ? " (previsto)" : ""}`, saldo: m.valor, total: m.valor, vencimento: m.vencimento, status: m.status, telefone: m.empresa.telefone || "", mensal: m });
   });
   emAberto.sort((a, b) => (a.vencimento || "9999").localeCompare(b.vencimento || "9999"));
 
@@ -152,12 +154,7 @@ export default function Financeiro() {
   };
   const receber = async (i) => {
     if (i.demanda) { setPagFreela(i.demanda); return; }
-    if (i.mensal) {
-      if (!confirm(`Confirmar o pagamento de ${toBRL(i.saldo)} de ${i.nome} (${i.servico})?`)) return;
-      const { error } = await confirmarMensalidade(supabase, userId, i.mensal);
-      if (error) return alert("Não foi possível confirmar. Tente novamente.");
-      load(); return;
-    }
+    if (i.mensal) { setConfirmando(i.mensal); return; }
     if (!confirm(`Marcar ${toBRL(i.saldo)} de ${i.nome} como recebido hoje?`)) return;
     await supabase.from("trabalhos_empresa").update({ pago: true, data_pagamento: todayISO() }).eq("id", i.trabalho.id);
     load();
@@ -283,6 +280,11 @@ export default function Financeiro() {
       {formFreela && <DemandaForm item={formFreela} clientes={db.clientes} onClose={() => setFormFreela(null)} onSave={salvarDemanda} />}
       {formEmpresa && <TrabalhoForm userId={userId} item={formEmpresa} empresas={db.empresas} onClose={() => setFormEmpresa(null)} onSave={salvarTrabalho} />}
       {pagFreela && <PagamentosModal userId={userId} item={pagFreela} pagamentos={pagsDe(pagFreela.id)} onClose={() => setPagFreela(null)} onChange={load} />}
+      {confirmando && <ConfirmarMensalidade m={confirmando} onClose={() => setConfirmando(null)} onConfirm={async (d) => {
+        const { error } = await confirmarMensalidade(supabase, userId, confirmando, d);
+        if (error) return alert("Não foi possível confirmar. Tente novamente.");
+        setConfirmando(null); load();
+      }} />}
       {cobrando && <CobrancaModal item={cobrando} config={config} onClose={() => setCobrando(null)} />}
     </div>
   );

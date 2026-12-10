@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Plus, Pencil, Trash2, CalendarDays, Repeat, Check } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/useAuth";
+import ConfirmarMensalidade from "@/components/ConfirmarMensalidade";
 import { Button, Card, EmptyState, IconBtn, Tag, Badge, Modal, Field, Input, Select, TextArea, CurrencyInput } from "@/components/ui";
 import { TIPO_CONTRATACAO, toBRL, toBRDate, sumPagamentos, colorForName, limparVazios, mensalidadesAbertas, confirmarMensalidade, todayISO } from "@/lib/helpers";
 
@@ -54,12 +55,7 @@ export default function ClientesPage() {
 
   useEffect(() => { if (userId) load(); }, [userId]);
 
-  async function confirmar(m, nome) {
-    if (!confirm(`Confirmar o pagamento de ${toBRL(m.valor)} de ${nome}?`)) return;
-    const { error } = await confirmarMensalidade(supabase, userId, m);
-    if (error) return alert("Não foi possível confirmar. Tente novamente.");
-    load();
-  }
+  const [confirmando, setConfirmando] = useState(null);
 
   async function load() {
     setLoading(true);
@@ -91,6 +87,8 @@ export default function ClientesPage() {
         nome: f.nome.trim(), responsavel: f.responsavel, telefone: f.whatsapp, email: f.email, valor_padrao: f.valor_contrato, data_pagamento: f.data_pagamento,
         tipo_contratacao: f.tipo_contratacao, ativo: f.ativo, observacoes: f.observacoes, cor: f.cor || colorForName(f.nome), user_id: userId,
       }, ["valor_padrao"]);
+      if (f.valor_hora !== "" && f.valor_hora !== undefined) payload.valor_hora = Number(f.valor_hora);
+      else if (f.empresaId && f.tinhaValorHora) payload.valor_hora = null;
       const { error } = f.empresaId
         ? await supabase.from("empresas").update(payload).eq("id", f.empresaId)
         : await supabase.from("empresas").insert(payload);
@@ -169,11 +167,14 @@ export default function ClientesPage() {
                   const mensal = e && e.tipo_contratacao === "Mensal";
                   const aberta = mensal ? mensalidadesAbertas([e], trabalhos)[0] : null;
                   const dia = dataPagamento ? parseInt(String(dataPagamento).slice(8, 10), 10) : null;
-                  if (!valorContrato && !dataPagamento) return null;
+                  if (!valorContrato && !dataPagamento && !e?.valor_hora) return null;
                   const linha = { display: "flex", alignItems: "center", gap: 8, fontSize: 13 };
                   return (
                     <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-                      {valorContrato ? <div style={{ fontWeight: 700, fontSize: 20 }}>{toBRL(valorContrato)}{mensal ? "/mês" : ""}</div> : null}
+                      {e?.valor_hora ? <>
+                        <div style={{ fontWeight: 700, fontSize: 20 }}>{toBRL(e.valor_hora)}/hora</div>
+                        {valorContrato ? <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Previsto no mês: {toBRL(valorContrato)}</div> : null}
+                      </> : valorContrato ? <div style={{ fontWeight: 700, fontSize: 20 }}>{toBRL(valorContrato)}{mensal ? "/mês" : ""}</div> : null}
                       {dataPagamento && mensal && dia ? <>
                         <div style={linha}><Repeat size={14} /> Vencimento: todo dia {dia}</div>
                         {aberta ? (
@@ -182,7 +183,7 @@ export default function ClientesPage() {
                             <span style={{ color: aberta.status === "atrasado" ? "var(--danger)" : undefined, fontWeight: aberta.status === "atrasado" ? 700 : 400 }}>
                               {aberta.status === "atrasado" ? "Atrasado" : "Próximo pagamento"}: {toBRDate(aberta.vencimento)}
                             </span>
-                            <button className="fin-link" onClick={() => confirmar(aberta, e.nome)}><Check size={14} /> Confirmar pagamento</button>
+                            <button className="fin-link" onClick={() => setConfirmando(aberta)}><Check size={14} /> Confirmar pagamento</button>
                           </div>
                         ) : (
                           <div style={linha}><CalendarDays size={14} /> {String(dataPagamento).slice(0, 7) > todayISO().slice(0, 7) ? `Primeiro pagamento: ${toBRDate(dataPagamento)}` : <>Próximo pagamento: {diaNoProximoMes(dia)} <span style={{ color: "var(--success)", fontWeight: 700 }}>· mês pago</span></>}</div>
@@ -200,6 +201,11 @@ export default function ClientesPage() {
           })}
         </div>
       )}
+      {confirmando && <ConfirmarMensalidade m={confirmando} onClose={() => setConfirmando(null)} onConfirm={async (d) => {
+        const { error } = await confirmarMensalidade(supabase, userId, confirmando, d);
+        if (error) return alert("Não foi possível confirmar. Tente novamente.");
+        setConfirmando(null); load();
+      }} />}
       {modal && <CadastroForm item={modal} onClose={() => setModal(null)} onSave={save} />}
     </div>
   );
@@ -215,6 +221,7 @@ function CadastroForm({ item, onClose, onSave }) {
     whatsapp: (e ? e.telefone || c?.whatsapp : c?.whatsapp) || "",
     email: (e ? e.email || c?.email : c?.email) || "",
     valor_contrato: (e ? e.valor_padrao : c?.valor_contrato) ?? "",
+    valor_hora: e?.valor_hora ?? "", tinhaValorHora: e?.valor_hora != null,
     data_pagamento: (e ? e.data_pagamento : c?.data_pagamento) || "",
     responsavel: e?.responsavel || "",
     tipo_contratacao: e?.tipo_contratacao || "Mensal",
@@ -244,7 +251,8 @@ function CadastroForm({ item, onClose, onSave }) {
         <Field label={ehEmpresa ? "Telefone" : "WhatsApp"}><Input value={f.whatsapp} onChange={(ev) => set("whatsapp", ev.target.value)} /></Field>
         <Field label="E-mail" full={!ehEmpresa}><Input value={f.email} onChange={(ev) => set("email", ev.target.value)} /></Field>
         {ehEmpresa && <Field label="Tipo de contratação"><Select value={f.tipo_contratacao} onChange={(ev) => set("tipo_contratacao", ev.target.value)}>{TIPO_CONTRATACAO.map((t) => <option key={t} value={t}>{t}</option>)}</Select></Field>}
-        <Field label="Valor do contrato"><CurrencyInput value={f.valor_contrato} onChange={(v) => set("valor_contrato", v)} /></Field>
+        {ehEmpresa && <Field label="Valor por hora (opcional)"><CurrencyInput value={f.valor_hora} onChange={(v) => set("valor_hora", v)} /></Field>}
+        <Field label={ehEmpresa && f.valor_hora ? "Valor previsto no mês" : "Valor do contrato"}><CurrencyInput value={f.valor_contrato} onChange={(v) => set("valor_contrato", v)} /></Field>
         <Field label={ehEmpresa && f.tipo_contratacao === "Mensal" ? "Dia do pagamento (repete todo mês)" : "Data do pagamento"}><Input type="date" value={f.data_pagamento} onChange={(ev) => set("data_pagamento", ev.target.value)} /></Field>
         {ehEmpresa && <>
           <Field label="Status"><Select value={f.ativo ? "1" : "0"} onChange={(ev) => set("ativo", ev.target.value === "1")}><option value="1">Ativa</option><option value="0">Inativa</option></Select></Field>
